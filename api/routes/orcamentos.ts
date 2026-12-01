@@ -191,7 +191,8 @@ router.patch("/:id/status", autentica, async (req: AuthRequest, res) => {
     if (!atual) return res.status(404).json({ erro: "Pedido não encontrado" })
     if (req.user?.role !== "admin" && (req.user?.role !== "petshop" || req.user.id !== atual.petshopId)) return res.status(403).json({ erro: "Você não pode alterar este pedido" })
 
-    const atualizado = await prisma.orcamento.update({ where: { id }, data: { status: valida.data.status } })
+    const reservaAtiva = valida.data.status === StatusOrcamento.CANCELADO ? null : true
+    const atualizado = await prisma.orcamento.update({ where: { id }, data: { status: valida.data.status, reservaAtiva } })
     const nomes: Record<string, string> = {
       SOLICITACAO_ABERTA: "solicitação em aberto",
       SERVICO_AGENDADO: "serviço agendado",
@@ -203,8 +204,9 @@ router.patch("/:id/status", autentica, async (req: AuthRequest, res) => {
       await enviarEmail(atual.cliente.email, `Atualização do pedido - ${atual.petshop.nome}`, `<p>Olá, ${atual.cliente.nome}.</p><p>Seu pedido agora está como: <strong>${nomes[valida.data.status]}</strong>.</p>${valida.data.status === "FINALIZADO" ? `<p>Conte como foi sua experiência: <a href="${avaliacaoUrl}">avaliar a petshop</a>.</p>` : ""}`)
     }
     res.json(atualizado)
-  } catch (error) {
+  } catch (error: any) {
     console.error(error)
+    if (error?.code === "P2002") return res.status(409).json({ erro: "Este horário já foi reservado por outro pedido" })
     res.status(500).json({ erro: "Erro ao atualizar status" })
   }
 })
@@ -216,7 +218,7 @@ router.patch("/:id/cancelar", autentica, async (req: AuthRequest, res) => {
     const pedido = await prisma.orcamento.findUnique({ where: { id } })
     if (!pedido || pedido.clienteId !== req.user?.id) return res.status(404).json({ erro: "Pedido não encontrado" })
     if (pedido.status !== StatusOrcamento.SERVICO_AGENDADO && pedido.status !== StatusOrcamento.SOLICITACAO_ABERTA) return res.status(409).json({ erro: "Este pedido não pode ser cancelado" })
-    const atualizado = await prisma.orcamento.update({ where: { id }, data: { status: StatusOrcamento.CANCELADO } })
+    const atualizado = await prisma.orcamento.update({ where: { id }, data: { status: StatusOrcamento.CANCELADO, reservaAtiva: null } })
     res.json(atualizado)
   } catch (error) {
     console.error(error)

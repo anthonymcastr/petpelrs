@@ -30,9 +30,9 @@ router.post("/animais/:animalId", autentica_1.autentica, async (req, res) => {
     if (!animalId || !valida.success) {
         console.warn("[arquivamento] Requisição inválida", {
             animalId,
-            erro: valida.success ? "Animal inválido" : valida.error.errors[0].message,
+            erro: valida.success ? "Animal inválido" : valida.error.issues[0].message,
         });
-        return res.status(400).json({ erro: valida.success ? "Animal inválido" : valida.error.errors[0].message });
+        return res.status(400).json({ erro: valida.success ? "Animal inválido" : valida.error.issues[0].message });
     }
     try {
         const animal = await prisma.animal.findUnique({ where: { id: animalId } });
@@ -113,7 +113,7 @@ router.patch("/admin/:id", autentica_1.autentica, somenteAdmin, async (req, res)
     const id = Number(req.params.id);
     const valida = decisaoSchema.safeParse(req.body);
     if (!id || !valida.success) {
-        return res.status(400).json({ erro: valida.success ? "Solicitação inválida" : valida.error.errors[0].message });
+        return res.status(400).json({ erro: valida.success ? "Solicitação inválida" : valida.error.issues[0].message });
     }
     try {
         const solicitacao = await prisma.solicitacaoArquivamento.findUnique({

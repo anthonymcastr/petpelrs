@@ -147,6 +147,8 @@ model Orcamento {
   resposta            String?
   dataAgendamento     String?
   horarioAgendamento  String?
+  // true enquanto o pedido ocupa o horário; NULL quando cancelado (libera o horário no índice único)
+  reservaAtiva        Boolean?        @default(true)
   status              StatusOrcamento @default(SOLICITACAO_ABERTA)
   avaliacaoNota       Int?
   avaliacaoComentario String?
@@ -162,7 +164,7 @@ model Orcamento {
   @@index([petshopId])
   @@index([clienteId])
   @@index([status])
-  @@unique([petshopId, dataAgendamento, horarioAgendamento], name: "orcamento_petshop_slot")
+  @@unique([petshopId, dataAgendamento, horarioAgendamento, reservaAtiva], name: "orcamento_petshop_slot", map: "Orcamento_slot_reserva_ativa_key")
 }
 
 enum TipoAnimal {

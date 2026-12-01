@@ -95,7 +95,7 @@ router.get("/disponibilidade/:petshopId", async (req, res) => {
 router.post("/", autentica_1.autentica, async (req, res) => {
     const valida = pedidoSchema.safeParse(req.body);
     if (!valida.success)
-        return res.status(400).json({ erro: valida.error.errors[0].message });
+        return res.status(400).json({ erro: valida.error.issues[0].message });
     if (req.user?.role === "admin")
         return res.status(403).json({ erro: "Administradores não podem enviar orçamentos como cliente" });
     try {
@@ -190,14 +190,15 @@ router.patch("/:id/status", autentica_1.autentica, async (req, res) => {
     const id = Number(req.params.id);
     const valida = statusSchema.safeParse(req.body);
     if (!id || !valida.success)
-        return res.status(400).json({ erro: valida.success ? "Pedido inválido" : valida.error.errors[0].message });
+        return res.status(400).json({ erro: valida.success ? "Pedido inválido" : valida.error.issues[0].message });
     try {
         const atual = await prisma.orcamento.findUnique({ where: { id }, include: { petshop: true, cliente: true } });
         if (!atual)
             return res.status(404).json({ erro: "Pedido não encontrado" });
         if (req.user?.role !== "admin" && (req.user?.role !== "petshop" || req.user.id !== atual.petshopId))
             return res.status(403).json({ erro: "Você não pode alterar este pedido" });
-        const atualizado = await prisma.orcamento.update({ where: { id }, data: { status: valida.data.status } });
+        const reservaAtiva = valida.data.status === client_1.StatusOrcamento.CANCELADO ? null : true;
+        const atualizado = await prisma.orcamento.update({ where: { id }, data: { status: valida.data.status, reservaAtiva } });
         const nomes = {
             SOLICITACAO_ABERTA: "solicitação em aberto",
             SERVICO_AGENDADO: "serviço agendado",
@@ -212,6 +213,8 @@ router.patch("/:id/status", autentica_1.autentica, async (req, res) => {
     }
     catch (error) {
         console.error(error);
+        if (error?.code === "P2002")
+            return res.status(409).json({ erro: "Este horário já foi reservado por outro pedido" });
         res.status(500).json({ erro: "Erro ao atualizar status" });
     }
 });
@@ -225,7 +228,7 @@ router.patch("/:id/cancelar", autentica_1.autentica, async (req, res) => {
             return res.status(404).json({ erro: "Pedido não encontrado" });
         if (pedido.status !== client_1.StatusOrcamento.SERVICO_AGENDADO && pedido.status !== client_1.StatusOrcamento.SOLICITACAO_ABERTA)
             return res.status(409).json({ erro: "Este pedido não pode ser cancelado" });
-        const atualizado = await prisma.orcamento.update({ where: { id }, data: { status: client_1.StatusOrcamento.CANCELADO } });
+        const atualizado = await prisma.orcamento.update({ where: { id }, data: { status: client_1.StatusOrcamento.CANCELADO, reservaAtiva: null } });
         res.json(atualizado);
     }
     catch (error) {
@@ -237,7 +240,7 @@ router.post("/:id/avaliacao", autentica_1.autentica, async (req, res) => {
     const id = Number(req.params.id);
     const valida = avaliacaoSchema.safeParse(req.body);
     if (!id || !valida.success)
-        return res.status(400).json({ erro: valida.success ? "Pedido inválido" : valida.error.errors[0].message });
+        return res.status(400).json({ erro: valida.success ? "Pedido inválido" : valida.error.issues[0].message });
     try {
         const pedido = await prisma.orcamento.findUnique({ where: { id } });
         if (!pedido || pedido.clienteId !== req.user?.id)
@@ -275,7 +278,7 @@ router.get("/responder/:token", async (req, res) => {
 router.patch("/responder/:token", async (req, res) => {
     const resposta = zod_1.z.object({ resposta: zod_1.z.string().trim().min(2).max(1000) }).safeParse(req.body);
     if (!resposta.success)
-        return res.status(400).json({ erro: resposta.error.errors[0].message });
+        return res.status(400).json({ erro: resposta.error.issues[0].message });
     try {
         const orcamento = await prisma.orcamento.findUnique({ where: { token: req.params.token }, include: { petshop: true, cliente: true } });
         if (!orcamento)
