@@ -46,6 +46,7 @@ export default function PetshopDetalhe() {
   const [erroDisponibilidade, setErroDisponibilidade] = useState(false);
   const [dataAgendamento, setDataAgendamento] = useState("");
   const [horarioAgendamento, setHorarioAgendamento] = useState("");
+  const [agora, setAgora] = useState(() => new Date());
   const [mostrarConfirmacao, setMostrarConfirmacao] = useState(false);
   const [enviarPorWhatsapp, setEnviarPorWhatsapp] = useState(true);
   const { cliente } = useClienteStore();
@@ -85,6 +86,26 @@ export default function PetshopDetalhe() {
         toast.error("Não foi possível carregar os horários disponíveis");
       });
   }, [apiUrl, id]);
+
+  // Atualiza o relógio para bloquear horários que passarem com a página aberta
+  useEffect(() => {
+    const intervalo = setInterval(() => setAgora(new Date()), 30_000);
+    return () => clearInterval(intervalo);
+  }, []);
+
+  function horarioJaPassou(data: string, horario: string) {
+    const [ano, mes, dia] = data.split("-").map(Number);
+    const [hora, minuto] = horario.split(":").map(Number);
+    return new Date(ano, mes - 1, dia, hora, minuto) <= agora;
+  }
+
+  useEffect(() => {
+    if (dataAgendamento && horarioAgendamento && horarioJaPassou(dataAgendamento, horarioAgendamento)) {
+      setHorarioAgendamento("");
+      toast.error("O horário escolhido já passou. Escolha outro horário");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agora]);
 
   const escolhidos = useMemo(
     () => petshop?.servicos.filter((s) => selecionados.includes(s.id)) ?? [],
@@ -444,20 +465,27 @@ export default function PetshopDetalhe() {
                         <p className="mt-2 text-sm text-slate-400">Selecione o dia para ver os horários.</p>
                       ) : (
                         <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
-                          {disponibilidade.find((dia) => dia.data === dataAgendamento)?.horarios.map((horario) => (
-                            <button
-                              key={horario}
-                              type="button"
-                              onClick={() => setHorarioAgendamento(horario)}
-                              className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
-                                horarioAgendamento === horario
-                                  ? "border-blue-700 bg-blue-700 text-white shadow-sm"
-                                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50"
-                              }`}
-                            >
-                              {horario}
-                            </button>
-                          ))}
+                          {disponibilidade.find((dia) => dia.data === dataAgendamento)?.horarios.map((horario) => {
+                            const passou = horarioJaPassou(dataAgendamento, horario);
+                            return (
+                              <button
+                                key={horario}
+                                type="button"
+                                disabled={passou}
+                                title={passou ? "Horário indisponível" : undefined}
+                                onClick={() => setHorarioAgendamento(horario)}
+                                className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
+                                  passou
+                                    ? "cursor-not-allowed border-slate-100 bg-slate-100 text-slate-300 line-through"
+                                    : horarioAgendamento === horario
+                                      ? "border-blue-700 bg-blue-700 text-white shadow-sm"
+                                      : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50"
+                                }`}
+                              >
+                                {horario}
+                              </button>
+                            );
+                          })}
                         </div>
                       )}
                     </div>

@@ -96,8 +96,9 @@ export default function CadastroPetshop() {
             dados.append("nome", form.nome);
             dados.append("email", form.email);
             dados.append("whatsapp", form.whatsapp);
-            dados.append("endereco", form.endereco);
-            dados.append("descricao", form.descricao);
+            // Campos opcionais vazios não são enviados, para ficarem nulos no banco
+            if (form.endereco.trim()) dados.append("endereco", form.endereco);
+            if (form.descricao.trim()) dados.append("descricao", form.descricao);
             dados.append("diasFuncionamento", nomesDias.join(", "));
             dados.append("horario", `${form.abertura} às ${form.fechamento}`);
             dados.append("senha", form.senha);
@@ -208,6 +209,9 @@ export default function CadastroPetshop() {
               />
             </label>
             <label className="sm:col-span-2">
+              <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                Foto ou logo da loja
+              </span>
               <input
                 id="logo"
                 className="sr-only"
@@ -218,7 +222,12 @@ export default function CadastroPetshop() {
               <span
                 className={`${campo} block cursor-pointer text-center font-semibold text-blue-900 hover:border-blue-700 hover:bg-blue-50`}
               >
-                <span>Escolher Foto ou Logo</span>
+                <span>{logo ? "Trocar imagem" : "Escolher Foto ou Logo"}</span>
+              </span>
+              <span className="mt-1.5 block text-xs text-slate-500">
+                {logo
+                  ? `Selecionada: ${logo.name}`
+                  : "Opcional. JPG, PNG ou WebP de até 4 MB."}
               </span>
             </label>
             <label className="sm:col-span-2">

@@ -54,9 +54,24 @@ function lojaAbertaNoHorario(petshop: { diasFuncionamento: string | null; horari
   return /^\d{2}:\d{2}$/.test(horario) && escolhido >= inicio && escolhido < fim && escolhido % 60 === 0
 }
 
+// Data (AAAA-MM-DD) e minutos do dia atuais no fuso de Brasília, independente do fuso do servidor
+function agoraBrasilia() {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date())
+      .map((p) => [p.type, p.value]),
+  )
+  return { data: `${partes.year}-${partes.month}-${partes.day}`, minutos: Number(partes.hour) * 60 + Number(partes.minute) }
+}
+
+function horarioJaPassou(data: string, horario: string) {
+  const agora = agoraBrasilia()
+  if (data < agora.data) return true
+  return data === agora.data && horarioEmMinutos(horario) <= agora.minutos
+}
+
 function gerarDisponibilidade(petshop: { diasFuncionamento: string | null; horario: string | null }, ocupados: Set<string>) {
-  const hoje = new Date()
-  hoje.setHours(0, 0, 0, 0)
+  const hoje = dataLocal(agoraBrasilia().data)
   const resultado: Array<{ data: string; horarios: string[] }> = []
   for (let indice = 0; indice < 60; indice += 1) {
     const data = new Date(hoje)
@@ -67,7 +82,7 @@ function gerarDisponibilidade(petshop: { diasFuncionamento: string | null; horar
       const hora = Math.floor(minutos / 60)
       const minuto = minutos % 60
       const horario = `${String(hora).padStart(2, "0")}:${String(minuto).padStart(2, "0")}`
-      if (lojaAbertaNoHorario(petshop, dataFormatada, horario) && !ocupados.has(`${dataFormatada}|${horario}`)) horarios.push(horario)
+      if (lojaAbertaNoHorario(petshop, dataFormatada, horario) && !horarioJaPassou(dataFormatada, horario) && !ocupados.has(`${dataFormatada}|${horario}`)) horarios.push(horario)
     }
     if (horarios.length > 0) resultado.push({ data: dataFormatada, horarios })
   }
@@ -105,6 +120,7 @@ router.post("/", autentica, async (req: AuthRequest, res) => {
     if (!cliente) return res.status(404).json({ erro: "Cliente não encontrado" })
     if (!petshop) return res.status(404).json({ erro: "Petshop não encontrada" })
     if (!lojaAbertaNoHorario(petshop, valida.data.dataAgendamento, valida.data.horarioAgendamento)) return res.status(400).json({ erro: "A loja não atende neste dia ou horário" })
+    if (horarioJaPassou(valida.data.dataAgendamento, valida.data.horarioAgendamento)) return res.status(400).json({ erro: "Este horário já passou. Escolha outro horário" })
 
     const selecionados = petshop.servicos.filter((servico) => valida.data.servicoIds.includes(servico.id))
     if (selecionados.length !== new Set(valida.data.servicoIds).size) return res.status(400).json({ erro: "Um ou mais serviços não estão disponíveis" })
