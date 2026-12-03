@@ -26,7 +26,7 @@ const animalSchema = zod_1.z.object({
 });
 // Devolve só o texto do primeiro erro (o front exibe esse texto na tela)
 function primeiroErro(erro) {
-    return erro.errors[0]?.message ?? "Dados inválidos";
+    return erro.issues[0]?.message ?? "Dados inválidos";
 }
 // ========================
 // Função utilitária: normalize
